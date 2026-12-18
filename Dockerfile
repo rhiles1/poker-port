@@ -7,7 +7,6 @@ RUN dotnet publish src/PlanningPoker.Server/PlanningPoker.Server.csproj \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /publish/ ./
-COPY THIRD-PARTY-NOTICES.txt /usr/share/doc/pokerport/THIRD-PARTY-NOTICES.txt
 # WebHost.CreateDefaultBuilder reads URLS, not the newer HTTP_PORTS setting.
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
