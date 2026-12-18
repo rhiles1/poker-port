@@ -1,3 +1,13 @@
-﻿<nav class="navbar navbar-light bg-light">
-    <a class="navbar-brand" href="/"><img src="/icon.png" alt="Just Planning Poker Icon" class="navbar-icon"/>Just Planning Poker</a>
+@inject IJSRuntime JS
+
+<nav class="navbar navbar-light bg-light">
+    <a class="navbar-brand" href="/"><img src="/icon.png" alt="" class="navbar-icon"/>Just Planning Poker</a>
+    <button type="button" class="btn theme-toggle" @onclick="ToggleTheme">
+        <span class="to-dark"><span class="oi oi-moon" aria-hidden="true"></span> Dark mode</span>
+        <span class="to-light"><span class="oi oi-sun" aria-hidden="true"></span> Light mode</span>
+    </button>
 </nav>
+
+@code {
+    private async Task ToggleTheme() => await JS.InvokeVoidAsync("togglePokerTheme");
+}

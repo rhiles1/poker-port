@@ -200,3 +200,136 @@ img.navbar-icon {
 }
 
 /* END NOTIFICATIONS */
+.theme-toggle {
+    color: #284767;
+    background: transparent;
+    border-color: #9baec0;
+    margin-left: auto;
+}
+
+.theme-toggle .oi {
+    margin-right: .3rem;
+}
+
+.theme-toggle:hover {
+    background: #e1ebf6;
+}
+
+.to-light, [data-theme="dark"] .to-dark {
+    display: none;
+}
+
+[data-theme="dark"] .to-light {
+    display: inline;
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --surface: #182333;
+    --edge: #394b61;
+    --ink: #edf3fa;
+    --accent: #8bc6ff;
+    --muted: #b5c3d4;
+}
+
+[data-theme="dark"] body {
+    background: #0f1723;
+    color: var(--ink);
+}
+
+[data-theme="dark"] .navbar.bg-light {
+    background: var(--surface) !important;
+    border-bottom: 1px solid var(--edge);
+}
+
+[data-theme="dark"] .navbar .navbar-brand,
+[data-theme="dark"] .loading-text,
+[data-theme="dark"] a:not(.btn) {
+    color: var(--accent);
+}
+
+[data-theme="dark"] .card,
+[data-theme="dark"] .notification,
+[data-theme="dark"] #blazor-error-ui {
+    background: var(--surface);
+    border-color: var(--edge);
+}
+
+[data-theme="dark"] .form-control,
+[data-theme="dark"] .custom-select {
+    color: var(--ink);
+    background: #101a28;
+    border-color: #607792;
+}
+
+[data-theme="dark"] .custom-select {
+    appearance: auto;
+}
+
+[data-theme="dark"] .form-control:disabled,
+[data-theme="dark"] .theme-toggle,
+[data-theme="dark"] .btn-outline-secondary,
+[data-theme="dark"] .btn-default {
+    color: var(--ink);
+    background: #24344a;
+    border-color: #526981;
+}
+
+[data-theme="dark"] .btn:is(.theme-toggle, .btn-outline-secondary, .btn-default):enabled:hover {
+    background: #344e6d;
+    border-color: var(--accent);
+}
+
+[data-theme="dark"] .btn-primary {
+    background: #1765c1;
+    border-color: #478ce0;
+}
+
+[data-theme="dark"] .btn-primary:not(.disabled):not(:disabled):hover {
+    background: #1254a2;
+}
+
+[data-theme="dark"] .btn-success {
+    color: #082b24;
+    background: #69e0b3;
+    border-color: #98f3d3;
+}
+
+[data-theme="dark"] :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+[data-theme="dark"] .table :is(th, td) {
+    border-color: var(--edge);
+}
+
+[data-theme="dark"] .table-striped tbody tr:nth-of-type(odd) {
+    background: #202f42;
+}
+
+[data-theme="dark"] .table-success td {
+    background: #154239;
+    color: #b2f6da;
+}
+
+[data-theme="dark"] .text-muted {
+    color: var(--muted) !important;
+}
+
+[data-theme="dark"] .text-danger {
+    color: #ff9da8 !important;
+}
+
+[data-theme="dark"] .kick-btn,
+[data-theme="dark"] .alert-danger {
+    color: #ff9da8;
+}
+
+[data-theme="dark"] .alert-warning {
+    color: #ffd980;
+}
+
+[data-theme="dark"] .alert-success {
+    color: #85e6c2;
+}
