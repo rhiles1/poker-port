@@ -1,19 +1,14 @@
-﻿<Router AppAssembly="@typeof(Program).Assembly">
+<Router AppAssembly="@typeof(Program).Assembly">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
     </Found>
     <NotFound>
         <LayoutView Layout="@typeof(MainLayout)">
-            <div class="card">
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col">
-                            <h2>Page not found</h2>
-                            <p>Check the link or <a href="/">return to Pokerport</a> to create a room.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <section class="surface lobby">
+                <h1>Page not found</h1>
+                <p>Check the link or start a new room.</p>
+                <a class="action primary" href="/">Back to Pokerport <Arrow /></a>
+            </section>
         </LayoutView>
     </NotFound>
 </Router>

@@ -1,26 +1,5 @@
-﻿<div class="card">
-    <div class="card-body">
-        <div class="row">
-            <div class="col">
-                <h2>404 - Room does not exist</h2>
-                <p>
-                    The planning room you are trying to enter, with id, <i>@Id</i>, does not exist.
-                </p>
-                <p>
-                    Rooms are temporary, and will be cleaned up when the room has been empty for an hour.
-                    Please check the server id, and ensure you did not copy-paste an old room, from a previous planning session.
-                    If you did, feel free to create a new session from the front page.
-                </p>
-            </div>
-        </div>
-    </div>
-</div>
-
-@code
-{
-    [Parameter]
-    public string Id { get; set; }
-
-    [Parameter]
-    public EventCallback<string> IdChanged { get; set; }
-}
+<section class="surface lobby">
+    <h1>Room not found</h1>
+    <p>Check the invite link or ask for a fresh one. Empty rooms expire after an hour.</p>
+    <a href="/" class="action primary">Start a new room <Arrow /></a>
+</section>

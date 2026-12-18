@@ -1,59 +1,33 @@
-﻿@using PlanningPoker.Hub.Client.Abstractions
-@using PlanningPoker.Client.Utilities
+@using PlanningPoker.Hub.Client.Abstractions
 @using PlanningPoker.Client.Notifications
-<div class="notifications">
-    @foreach (var notification in Notifications)
+
+<div role="status" aria-live="polite">
+    @if (_status != null)
     {
-        <div class="notification @notification.AlertClass">
-            <span class="oi @notification.Icon notification-icon"></span>@notification.Text
-        </div>
+        <span @key="_status" class="room-notice @_status.Type">
+            <span aria-hidden="true" class="oi @_status.Icon"></span>
+            @_status.Text
+        </span>
     }
 </div>
 
-
 @code {
-    protected override async Task OnInitializedAsync()
+    [Parameter, EditorRequired] public IPlanningPokerHubClient HubClient { get; set; } = default!;
+    [Parameter] public EventCallback<IPlanningPokerHubClient> HubClientChanged { get; set; }
+
+    private Notification? _status;
+
+    protected override void OnInitialized()
     {
-        Notifications = new DropOutStack<Notification>(1);
-
-        HubClient.OnClosed(error =>
-        {
-            var notification = new Notification(NotificationType.Closed);
-            Notifications.Push(notification);
-            StateHasChanged();
-            return Task.CompletedTask;
-        });
-
-        HubClient.OnReconnecting(error =>
-        {
-            var notification = new Notification(NotificationType.Reconnecting);
-            Notifications.Push(notification);
-            StateHasChanged();
-            return Task.CompletedTask;
-        });
-
-        HubClient.OnReconnected(error =>
-        {
-            var notification = new Notification(NotificationType.Connected);
-            Notifications.Push(notification);
-            StateHasChanged();
-            return Task.CompletedTask;
-        });
-
-        HubClient.OnConnected(() =>
-        {
-            var notification = new Notification(NotificationType.Connected);
-            Notifications.Push(notification);
-            StateHasChanged();
-            return Task.CompletedTask;
-        });
+        HubClient.OnClosed(_ => SetStatus(NotificationType.Closed));
+        HubClient.OnReconnecting(_ => SetStatus(NotificationType.Reconnecting));
+        HubClient.OnReconnected(_ => SetStatus(NotificationType.Connected));
+        HubClient.OnConnected(() => SetStatus(NotificationType.Connected));
     }
 
-    public DropOutStack<Notification> Notifications { get; set; }
-
-    [Parameter]
-    public IPlanningPokerHubClient HubClient { get; set; }
-
-    [Parameter]
-    public EventCallback<IPlanningPokerHubClient> HubClientChanged { get; set; }
+    private Task SetStatus(NotificationType type) => InvokeAsync(() =>
+    {
+        _status = new Notification(type);
+        StateHasChanged();
+    });
 }

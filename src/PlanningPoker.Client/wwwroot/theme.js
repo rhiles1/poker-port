@@ -27,3 +27,4 @@
         }
     };
 })();
+window.openPokerGuide = () => document.getElementById("guide").showModal();

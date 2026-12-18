@@ -1,182 +1,160 @@
-﻿@using PlanningPoker.Hub.Client.Abstractions
+@using PlanningPoker.Hub.Client.Abstractions
 @using PlanningPoker.Hub.Client.Abstractions.ViewModels
 @using PlanningPoker.Hub.Client.Abstractions.ViewModels.Poker
-<div class="card poker_cards">
-    <div class="card-body">
-        <h5 class="card-title">Poker cards</h5>
-        <h6 class="card-subtitle mb-2 text-muted">Click on a card to cast your vote</h6>
-        <div class="row">
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<header class="room-heading">
+    <h1>Planning room</h1>
+    <button type="button" class="action secondary room-invite" @onclick="CopyLink" aria-label="Copy room link">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.75 1.75M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.75-1.75"/>
+        </svg>
+        <span aria-live="polite">@(_copied ? "Link copied!" : "Copy room link")</span>
+    </button>
+    @if (_manualCopy)
+    {
+        <input class="invite-url" readonly aria-label="Room link" value="@Navigation.Uri" />
+    }
+</header>
+
+<section class="surface voting-panel" aria-label="Voting">
+    @if (Session.IsShown)
+    {
+        <div class="session-results" aria-live="polite">
+            <h2>Round results</h2>
+            <dl class="round-stats">
+                <div><dt>Average</dt><dd class="average-value">@(Average()?.ToString("0.#") ?? "—")</dd></div>
+                <div><dt>Most votes</dt><dd>@string.Join(", ", MostPopular())</dd></div>
+            </dl>
+            <div class="distribution">
+                @foreach (var group in VoteGroups())
+                {
+                    <div class="distribution-entry">
+                        <strong>@group.Key</strong>
+                        <span>@group.Count() @(group.Count() == 1 ? "vote" : "votes")</span>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="round-actions">
+            <button type="button" class="action primary clear" @onclick="Clear" disabled="@(!Session.CanClear)">
+                Next round <span aria-hidden="true">→</span>
+            </button>
+        </div>
+    }
+    else
+    {
+        <h2>@(Observing ? "Watching this round" : "Pick a card")</h2>
+        <p class="voting-hint" aria-live="polite">
+            @if (Observing)
+            {
+                <span>You're an observer. Switch to voting to make an estimate.</span>
+            }
+            else if (_chosenCard is not null)
+            {
+                <span>Pick another card to change your vote or tap the same card to undo.</span>
+            }
+            else
+            {
+                <span>Only you can see your estimate until the votes are revealed.</span>
+            }
+        </p>
+        <div class="hand" role="group" aria-label="Estimates">
             @foreach (var card in Session.CardSet ?? Enumerable.Empty<string>())
             {
-                <div class="col card-wrapper">
-                    <button class="btn @(card == _chosenCard ? "btn-success" : "btn-default") poker_card btn-lg" @onclick="() => Vote(card)" disabled="@(!Session.CanVote || CurrentPlayer.Type == PlayerType.Observer)">
-                        @card
-                    </button>
-                </div>
+                <button type="button" class="poker_card @(card.Length > 2 ? "long-label" : "")" aria-label="@card"
+                        aria-pressed="@(card == _chosenCard ? "true" : "false")" @onclick="() => Vote(card)"
+                        disabled="@(!Session.CanVote || Observing)">
+                    <span>@card</span>
+                </button>
             }
         </div>
-    </div>
-</div>
-
-<div class="row juxtaposed">
-    <div class="col col-md-6 left">
-        <div class="card session-controls">
-            <div class="card-body">
-                <h5 class="card-title">Session Controls</h5>
-                <h6 class="card-subtitle mb-2 text-muted">Clear all current votes, or show once everyone has voted</h6>
-                <div class="row">
-                    <div class="col-md-6 col-sm-6 col-xs-6">
-                        <button class="btn btn-default btn-block clear" @onclick="Clear" disabled="@(!Session.CanClear)">Clear</button>
-                    </div>
-                    <div class="col-md-6 col-sm-6 col-xs-6">
-                        <button class="btn btn-primary btn-block show" @onclick="Show" disabled="@(!Session.CanShow)">Show</button>
-                    </div>
-                </div>
-            </div>
+        <div class="round-actions">
+            <button type="button" class="action secondary clear" @onclick="Clear" disabled="@(!Session.CanClear)">Clear votes</button>
+            <button type="button" class="action primary show" @onclick="Show" disabled="@(!Session.CanShow)">Reveal votes</button>
         </div>
-    </div>
-    <div class="col col-md-6 right">
-        <div class="card session-results">
-            <div class="card-body">
-                <h5 class="card-title">Session Results</h5>
-                <div class="row">
-                    @if (Session.IsShown)
-                    {
-                        <table class="table table-striped">
-                            <tbody>
-                            <tr>
-                                <td>Avg. value</td>
-                                <td>@(GetVoteAvg()?.ToString("#.#"))</td>
-                            </tr>
-                            <tr>
-                                <td>Mode value</td>
-                                <td>@string.Join(", ", GetVoteMode())</td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    }
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+    }
+</section>
 
 @code {
-    protected override async Task OnInitializedAsync()
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+    [Parameter] public EventCallback<Guid> IdChanged { get; set; }
+    [Parameter, EditorRequired] public PokerSessionViewModel Session { get; set; } = default!;
+    [Parameter] public EventCallback<PokerSessionViewModel> SessionChanged { get; set; }
+    [Parameter, EditorRequired] public PlayerViewModel CurrentPlayer { get; set; } = default!;
+    [Parameter] public EventCallback<PlayerViewModel> CurrentPlayerChanged { get; set; }
+    [Parameter, EditorRequired] public IPlanningPokerHubClient HubClient { get; set; } = default!;
+    [Parameter] public EventCallback<IPlanningPokerHubClient> HubClientChanged { get; set; }
+
+    private bool Observing => CurrentPlayer.Type == PlayerType.Observer;
+    private bool _copied;
+    private bool _manualCopy;
+    private string? _chosenCard;
+
+    private async Task CopyLink()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Navigation.Uri);
+            _manualCopy = false;
+            _copied = true;
+            StateHasChanged();
+            await Task.Delay(2000);
+            _copied = false;
+        }
+        catch (JSException)
+        {
+            _manualCopy = true;
+        }
+    }
+
+    protected override void OnInitialized()
     {
         HubClient.OnVotesCleared(() =>
         {
-            _chosenCard = default;
+            _chosenCard = null;
             StateHasChanged();
         });
     }
 
-    private string _chosenCard;
-
-    async Task Vote(string vote)
+    private async Task Vote(string vote)
     {
-        if (_chosenCard == vote)
-        {
-            _chosenCard = default;
-            await HubClient.UnVote(Id, CurrentPlayer.Id);
-        }
+        _chosenCard = _chosenCard == vote ? null : vote;
+        if (_chosenCard is null)
+            await HubClient.UnVote(Id, CurrentPlayer.Id!);
         else
+            await HubClient.Vote(Id, CurrentPlayer.Id!, vote);
+    }
+
+    private Task Clear() => UpdateRound(() => HubClient.ClearVotes(Id), () => !Session.CanClear);
+    private Task Show() => UpdateRound(() => HubClient.ShowVotes(Id), () => !Session.CanShow);
+
+    private static async Task UpdateRound(Func<Task> action, Func<bool> stateChanged)
+    {
+        try
         {
-            _chosenCard = vote;
-            await HubClient.Vote(Id, CurrentPlayer.Id, vote);
+            await action();
+        }
+        catch (Microsoft.AspNetCore.SignalR.HubException) when (stateChanged())
+        {
+            // A teammate can reveal or clear the same round first. The hub
+            // broadcasts the resulting state to everyone in the room.
         }
     }
 
-    Task Clear()
+    private IEnumerable<IGrouping<string, string>> VoteGroups() =>
+        (Session.Votes?.Values ?? Enumerable.Empty<string>())
+            .GroupBy(value => value)
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => Session.CardSet?.IndexOf(group.Key));
+
+    private IEnumerable<string> MostPopular()
     {
-        return HubClient.ClearVotes(Id);
+        var groups = VoteGroups().ToList();
+        return groups.TakeWhile(group => group.Count() == groups[0].Count()).Select(group => group.Key);
     }
 
-    Task Show()
-    {
-        return HubClient.ShowVotes(Id);
-    }
-
-    IEnumerable<string?> GetVoteMode()
-    {
-        var sortedVoteGroups = Session?.Votes?
-            .Select(unparsedVote => unparsedVote.Value)
-            .Where(vote => vote != null)
-            .GroupBy(parsedVote => parsedVote)
-            .OrderByDescending(group => group.Count());
-
-        var highestVoteCount = sortedVoteGroups
-            .Select(group => group.Count())
-            .FirstOrDefault();
-
-        return sortedVoteGroups
-            .TakeWhile(group => group.Count() >= highestVoteCount)
-            .Select(group => group.Key)
-            .OrderBy(vote => vote);
-    }
-
-    decimal? GetVoteAvg()
-    {
-        if (!Session.IsShown)
-        {
-            return default;
-        }
-
-        if (Session?.Votes == null || !Session.Votes.Any())
-        {
-            return default;
-        }
-
-        var sum = CalculateSum();
-        if(!sum.HasValue)
-        {
-
-            return default;
-        }
-
-        var totalValidVotes = Session.Votes
-            .Select(unparsedVote => DecimalParseOrNull(unparsedVote.Value))
-            .Count(vote => vote != null);
-        if (totalValidVotes == 0)
-        {
-            return default;
-        }
-
-        return sum.Value / totalValidVotes;
-    }
-
-    decimal? CalculateSum()
-    {
-        return Session.Votes?.Sum(pair => DecimalParseOrNull(pair.Value) ?? default);
-    }
-
-    decimal? DecimalParseOrNull(string val)
-    {
-        var parsed = decimal.TryParse(val, out var parsedResult);
-        return parsed ? (decimal?)parsedResult : null;
-    }
-
-    [Parameter]
-    public Guid Id { get; set; }
-
-    [Parameter]
-    public EventCallback<Guid> IdChanged { get; set; }
-
-    [Parameter]
-    public PokerSessionViewModel Session { get; set; }
-
-    [Parameter]
-    public EventCallback<PokerSessionViewModel> SessionChanged { get; set; }
-
-    [Parameter]
-    public PlayerViewModel CurrentPlayer { get; set; }
-
-    [Parameter]
-    public EventCallback<PlayerViewModel> CurrentPlayerChanged { get; set; }
-
-    [Parameter]
-    public IPlanningPokerHubClient HubClient { get; set; }
-
-    [Parameter]
-    public EventCallback<IPlanningPokerHubClient> HubClientChanged { get; set; }
+    private decimal? Average() =>
+        Session.Votes?.Values.Select(value => decimal.TryParse(value, out var number) ? number : (decimal?)null).Average();
 }

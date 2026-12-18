@@ -1,62 +1,51 @@
-﻿@using PlanningPoker.Client.Utilities
+@using PlanningPoker.Client.Utilities
 @using PlanningPoker.Hub.Client.Abstractions
 @using PlanningPoker.Hub.Client.Abstractions.ViewModels
 
-<div class="card log">
-    <div class="card-body">
-        <h5 class="card-title">Log</h5>
-        <h6 class="card-subtitle mb-2 text-muted">When a user interacts with the session, all actions will be displayed here (capped at 20 messages).</h6>
-        <div class="row">
-            @if (Log != null && Log.Any())
+<details class="round-history">
+    <summary>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v6h6M3 9a9 9 0 1 1 1.5 9M12 7v5l3 2"/>
+        </svg>
+        Room activity
+    </summary>
+    @if (_log.Any())
+    {
+        <ul>
+            @foreach (var entry in _log)
             {
-                <table class="table table-fixed table-sm table-striped scroll-table">
-                    <thead>
-                        <tr>
-                            <th>Timestamp</th>
-                            <th>Initiator</th>
-                            <th>Message</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var message in Log)
-                        {
-                            <tr>
-                                <td>@ToLocalTime(message.Timestamp).ToString("T")</td>
-                                <td>@message.User</td>
-                                <td>@message.Message</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+                <li><time>@entry.Timestamp.ToLocalTime().ToString("T")</time><span><b>@entry.User</b> @Describe(entry.Message)</span></li>
             }
-        </div>
-    </div>
-</div>
+        </ul>
+    }
+    else
+    {
+        <p>Votes and other room activity will appear here.</p>
+    }
+</details>
 
 @code {
-    protected override async Task OnInitializedAsync()
-    {
-        Log = new DropOutStack<LogMessage>(20);
+    [Parameter, EditorRequired] public IPlanningPokerHubClient HubClient { get; set; } = default!;
+    [Parameter] public EventCallback<IPlanningPokerHubClient> HubClientChanged { get; set; }
 
-        HubClient.OnLogMessageReceived(logMessage =>
+    private readonly DropOutStack<LogMessage> _log = new(20);
+
+    protected override void OnInitialized()
+    {
+        HubClient.OnLogMessageReceived(entry =>
         {
-            Log.Push(logMessage);
+            _log.Push(entry);
             StateHasChanged();
         });
     }
 
-    public DateTime ToLocalTime(DateTime time)
+    private static string Describe(string message) => message switch
     {
-        return TimeZoneInfo.ConvertTimeFromUtc(time, TimeZoneInfo.Local);
-    }
-
-    public TimeZoneInfo LocalTimeZoneInfo { get; set; }
-
-    public DropOutStack<LogMessage> Log { get; set; }
-
-    [Parameter]
-    public IPlanningPokerHubClient HubClient { get; set; }
-
-    [Parameter]
-    public EventCallback<IPlanningPokerHubClient> HubClientChanged { get; set; }
+        "Joined the server." => "joined the room.",
+        "Made all votes visible." => "revealed the votes.",
+        "Redacted their vote." => "took back their vote.",
+        "Changed their player type to Observer." => "switched to observing.",
+        "Changed their player type to Participant." => "switched to voting.",
+        _ => string.IsNullOrEmpty(message) ? "" : char.ToLowerInvariant(message[0]) + message[1..]
+    };
 }

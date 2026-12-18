@@ -1,4 +1,4 @@
-﻿@page "/server/{id}"
+@page "/server/{id}"
 @using Microsoft.AspNetCore.SignalR.Client
 @using PlanningPoker.Client.Storage
 @using PlanningPoker.Hub.Client
@@ -10,60 +10,35 @@
 
 @if (CurrentServer != null && _currentPlayer != null)
 {
-    <_sessionControlComponent @bind-Id="_parsedId" @bind-Session="CurrentServer.CurrentSession" @bind-CurrentPlayer="_currentPlayer" @bind-HubClient="_hubClient" />
-    <_sessionRenderingComponent @bind-Id="_parsedId" @bind-Server="CurrentServer" @bind-CurrentPlayer="_currentPlayer" @bind-HubClient="_hubClient" />
-    <_sessionLogComponent @bind-HubClient="_hubClient" />
+    <div class="room">
+        <_sessionControlComponent @bind-Id="_parsedId" @bind-Session="CurrentServer.CurrentSession" @bind-CurrentPlayer="_currentPlayer" @bind-HubClient="_hubClient" />
+        <_sessionRenderingComponent @bind-Id="_parsedId" @bind-Server="CurrentServer" @bind-CurrentPlayer="_currentPlayer" @bind-HubClient="_hubClient" />
+        <_sessionLogComponent @bind-HubClient="_hubClient" />
+    </div>
 }
-
 @if (_currentPlayer == null && _serverExists)
 {
-    <div class="card">
-        <div class="card-body">
-            <div class="row">
-                <div class="col">
-                    <p>
-                        Pick a username, and begin planning!
-                    </p>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col">
-                    <form onsubmit="return false">
-                        <div class="form-group">
-                            <label>
-                                Username
-                                <input @bind-value="_username"
-                                       @bind-value:event="oninput"
-                                       size="20"
-                                       class="form-control"
-                                       maxlength="20"/>
-                            </label>
-                        </div>
-                        <div class="form-group">
-                            <label>
-                                Participation type
-                                <select @bind="@_type"
-                                        class="custom-select">
-                                    <option value="@PlayerType.Participant">Participant</option>
-                                    <option value="@PlayerType.Observer">Observer</option>
-                                </select>
-                            </label>
-                        </div>
-                        <div class="form-group">
-                            <button @onclick="Join" disabled="@(!_ready || string.IsNullOrWhiteSpace(_username))" class="btn btn-primary" type="submit">Join</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+    <form class="surface lobby" @onsubmit="Join" @onsubmit:preventDefault>
+        <img src="deck.svg" alt="" class="mini-deck" />
+        <h1>Join the room</h1>
+        <p>Choose a name your teammates will recognize.</p>
+        <label for="username">Username</label>
+        <input id="username" @bind="_username" @bind:event="oninput" maxlength="20" placeholder="Your name" autocomplete="nickname" required />
+        <label for="role">Participation type</label>
+        <div class="select-box">
+            <select id="role" @bind="_type">
+                <option value="@PlayerType.Participant">Participant</option>
+                <option value="@PlayerType.Observer">Observer</option>
+            </select>
         </div>
-    </div>
+        <button class="action primary" disabled="@(!_ready || string.IsNullOrWhiteSpace(_username))">Join <Arrow /></button>
+    </form>
 }
 
 @if (!_serverExists)
 {
-    <ServerDoesNotExist @bind-Id="_id" />
+    <ServerDoesNotExist />
 }
-
 <_notificationsComponent  @bind-HubClient="_hubClient" />
 
 @code {
@@ -144,7 +119,7 @@
 
         _hubClient.OnPlayerKicked(kickedPlayer =>
         {
-            if (kickedPlayer.PublicId != _currentPlayer.PublicId) return;
+            if (kickedPlayer.PublicId != _currentPlayer?.PublicId) return;
 
             sessionManager.RemoveSession(Id);
             CurrentServer = null;

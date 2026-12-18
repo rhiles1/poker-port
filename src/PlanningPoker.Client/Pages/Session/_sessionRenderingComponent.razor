@@ -1,143 +1,106 @@
-﻿@using PlanningPoker.Hub.Client.Abstractions
+@using PlanningPoker.Hub.Client.Abstractions
 @using PlanningPoker.Hub.Client.Abstractions.ViewModels
 
-<div class="card">
-    <div class="card-body">
-        <h5 class="card-title">Participants</h5>
-        <div class="row">
-            <table class="table table-striped">
-                <thead>
-                    <tr>
-                        <th></th>
-                        <th>Name</th>
-                        <th>Vote</th>
-                        <th></th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                @foreach (var player in Server?.Players?.Where(p => p.Type == PlayerType.Participant).OrderBy(p => p.PublicId) ?? Enumerable.Empty<PlayerViewModel>())
-                {
-                    var hasVoted = Server?.CurrentSession?.Votes?.ContainsKey(player.PublicId.ToString()) ?? false;
-                    var isAsleep = player.Mode == PlayerMode.Asleep;
-                    var currentPlayerVote = hasVoted ? Server.CurrentSession.Votes[player.PublicId.ToString()] : string.Empty;
-                    <tr class="@(hasVoted ? "table-success" : "") @(isAsleep ? "asleep" : "")">
-                        <td>
-                            @if (hasVoted && !isAsleep)
-                            {
-                                <span class="oi oi-check"></span>
-                            }
-                            @if (isAsleep)
-                            {
-                                <span class="oi oi-moon"></span>
-                            }
-                        </td>
-                        <td>
-                            @player.Name
-                        </td>
-                        <td>
-                            @currentPlayerVote
-                        </td>
-                        <td>
-                            @if (CurrentPlayer.PublicId == player.PublicId)
-                            {
-                                <button class="changetype-btn btn float-right" @onclick="() => ChangeType(PlayerType.Observer)" disabled="@PlayerHasVoted()">
-                                    <span class="changetype-icon oi oi-loop"></span>
-                                </button>
-                            }
-                        </td>
-                        <td>
-                            <button class="kick-btn btn float-right" @onclick="() => Kick(player.PublicId)">
-                                <span class="kick-icon oi oi-x"></span>
-                            </button>
-                        </td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
+@{
+    var players = Server.Players ?? Array.Empty<PlayerViewModel>();
+    var session = Server.CurrentSession!;
+    var voters = players.Where(p => p.Type == PlayerType.Participant && p.Mode != PlayerMode.Asleep).ToList();
+    var voted = voters.Count(p => HasVoted(p));
+    var observing = CurrentPlayer.Type == PlayerType.Observer;
+}
 
-<div class="card">
-    <div class="card-body">
-        <h5 class="card-title">Observers</h5>
-        <div class="row">
-            <table class="table table-striped">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th></th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                @foreach (var player in Server?.Players?.Where(p => p.Type == PlayerType.Observer).OrderBy(p => p.PublicId) ?? Enumerable.Empty<PlayerViewModel>())
-                {
-                    var isAsleep = player.Mode == PlayerMode.Asleep;
-                    <tr class="@(isAsleep ? "asleep" : "")">
-                        <td>
-                            @player.Name
-                        </td>
-                        <td>
-                            @if (CurrentPlayer.PublicId == player.PublicId)
-                            {
-                                <button class="changetype-btn btn float-right" @onclick="() => ChangeType(PlayerType.Participant)" disabled="@PlayerHasVoted()">
-                                    <span class="changetype-icon oi oi-loop"></span>
-                                </button>
-                            }
-                        </td>
-                        <td>
-                            <button class="kick-btn btn float-right" @onclick="() => Kick(player.PublicId)">
-                                <span class="kick-icon oi oi-x"></span>
-                            </button>
-                        </td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
+<section class="surface people-panel" aria-label="Room members">
+    <div class="people-heading">
+        <h2>Team</h2>
+        <span class="people-progress" aria-live="polite">
+            @(voters.Count == 0 ? "No active voters" : $"{voted} of {voters.Count} voted")
+        </span>
     </div>
-</div>
+    <div class="vote-meter" aria-hidden="true">
+        <span style="width: @(100 * voted / Math.Max(1, voters.Count))%"></span>
+    </div>
+    <ul class="people-list">
+        @foreach (var player in players.OrderBy(p => p.Type == PlayerType.Observer).ThenBy(p => p.PublicId))
+        {
+            var self = player.PublicId == CurrentPlayer.PublicId;
+            var hasVoted = HasVoted(player);
+            var asleep = player.Mode == PlayerMode.Asleep;
+            <li @key="player.PublicId">
+                <div class="person">
+                    <span class="avatar" aria-hidden="true">@Initial(player.Name)</span>
+                    <span class="person-name">@player.Name @(self ? "(you)" : "")</span>
+                    @if (session.IsShown && hasVoted)
+                    {
+                        <strong class="revealed-value">@(session.Votes![player.PublicId.ToString()])</strong>
+                    }
+                    else if (asleep || player.Type == PlayerType.Observer)
+                    {
+                        <span class="person-state">@(asleep ? "Away" : "Observer")</span>
+                    }
+                    else if (hasVoted)
+                    {
+                        <span class="person-state voted"><span aria-hidden="true">✓</span> Voted</span>
+                    }
+                    else
+                    {
+                        <span class="person-state">@(session.IsShown ? "No vote" : "Waiting")</span>
+                    }
+                    @if (!self)
+                    {
+                        <button type="button" class="remove-player" title="Remove @player.Name" aria-label="@($"Remove {player.Name}")"
+                                @onclick="() => _removing = player.PublicId">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+                        </button>
+                    }
+                </div>
+                @if (_removing == player.PublicId)
+                {
+                    <div class="player-confirm">
+                        <span>@(self ? "Leave this room?" : $"Remove {player.Name}?")</span>
+                        <button type="button" class="room-text-btn" @onclick="() => _removing = null">Cancel</button>
+                        <button type="button" class="room-text-btn" @onclick="() => Kick(player.PublicId)">@(self ? "Leave" : "Remove")</button>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+    <div class="member-actions">
+        <button type="button" class="room-text-btn" disabled="@HasVoted(CurrentPlayer)"
+                title="@(HasVoted(CurrentPlayer) ? "Clear your vote to change roles" : null)"
+                @onclick="() => ChangeType(observing ? PlayerType.Participant : PlayerType.Observer)">
+            @(observing ? "Switch to voting" : "Observe instead")
+        </button>
+        <button type="button" class="room-text-btn" @onclick="() => _removing = CurrentPlayer.PublicId">Leave room</button>
+    </div>
+</section>
 
 @code {
-    [Parameter]
-    public Guid Id { get; set; }
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+    [Parameter] public EventCallback<Guid> IdChanged { get; set; }
+    [Parameter, EditorRequired] public IPlanningPokerHubClient HubClient { get; set; } = default!;
+    [Parameter] public EventCallback<IPlanningPokerHubClient> HubClientChanged { get; set; }
+    [Parameter, EditorRequired] public PlayerViewModel CurrentPlayer { get; set; } = default!;
+    [Parameter] public EventCallback<PlayerViewModel> CurrentPlayerChanged { get; set; }
+    [Parameter, EditorRequired] public PokerServerViewModel Server { get; set; } = default!;
+    [Parameter] public EventCallback<PokerServerViewModel> ServerChanged { get; set; }
 
-    [Parameter]
-    public EventCallback<Guid> IdChanged { get; set; }
+    private int? _removing;
 
-    [Parameter]
-    public IPlanningPokerHubClient HubClient { get; set; }
+    private static string Initial(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : System.Globalization.StringInfo.GetNextTextElement(name.Trim()).ToUpperInvariant();
 
-    [Parameter]
-    public EventCallback<IPlanningPokerHubClient> HubClientChanged { get; set; }
+    private bool HasVoted(PlayerViewModel player) =>
+        Server.CurrentSession?.Votes?.ContainsKey(player.PublicId.ToString()) == true;
 
-    [Parameter]
-    public PlayerViewModel CurrentPlayer { get; set; }
-
-    [Parameter]
-    public EventCallback<PlayerViewModel> CurrentPlayerChanged { get; set; }
-
-    [Parameter]
-    public PokerServerViewModel Server { get; set; }
-
-    [Parameter]
-    public EventCallback<PokerServerViewModel> ServerChanged { get; set; }
-
-    Task Kick(int playerPublicId)
+    private Task Kick(int publicId)
     {
-        return HubClient.KickPlayer(Id, CurrentPlayer.Id, playerPublicId);
+        _removing = null;
+        return HubClient.KickPlayer(Id, CurrentPlayer.Id!, publicId);
     }
 
-    async Task ChangeType(PlayerType newType)
+    private async Task ChangeType(PlayerType newType)
     {
         var updatedPlayer = await HubClient.ChangePlayerType(Id, newType);
         await CurrentPlayerChanged.InvokeAsync(updatedPlayer);
-    }
-
-    bool PlayerHasVoted()
-    {
-        return Server.CurrentSession.Votes.Any(v => v.Key == CurrentPlayer.PublicId.ToString());
     }
 }

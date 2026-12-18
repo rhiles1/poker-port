@@ -1,13 +1,33 @@
 @inject IJSRuntime JS
 
-<nav class="navbar navbar-light bg-light">
-    <a class="navbar-brand" href="/"><img src="/icon.png" alt="" class="navbar-icon"/>Pokerport</a>
-    <button type="button" class="btn theme-toggle" @onclick="ToggleTheme">
-        <span class="to-dark"><span class="oi oi-moon" aria-hidden="true"></span> Dark mode</span>
-        <span class="to-light"><span class="oi oi-sun" aria-hidden="true"></span> Light mode</span>
-    </button>
-</nav>
+<header class="mast">
+    <div class="wrap">
+        <a class="wordmark" href="/"><img src="port.svg" width="46" height="46" alt="" />Pokerport</a>
+        <nav aria-label="Utilities">
+            <button type="button" class="help-link" @onclick="Help">
+                <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 2.8c-.8.4-1 1-1 1.9M12 17h.01"/>
+                </svg>How to play
+            </button>
+            <button type="button" class="theme-switch" @onclick="ToggleTheme">
+                <span class="to-dark"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.4A9.5 9.5 0 0 1 9.6 3a9.5 9.5 0 1 0 11.4 11.4Z"/></svg><span class="sr-only">Dark mode</span></span>
+                <span class="to-light"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/></svg><span class="sr-only">Light mode</span></span>
+            </button>
+        </nav>
+    </div>
+</header>
+<dialog class="surface guide" id="guide" aria-labelledby="guide-heading">
+    <form method="dialog"><button aria-label="Close" class="close-guide" autofocus>×</button></form>
+    <h2 id="guide-heading">How to play</h2>
+    <ol>
+        <li><b>Pick a deck.</b> Create a room and share the link with your team. Join as a participant to vote or an observer to watch.</li>
+        <li><b>Vote in private.</b> Discuss a story and choose the card that best represents its effort. Choose it again to undo your vote.</li>
+        <li><b>Reveal together.</b> Once everyone has voted, reveal the cards. Talk through different estimates and start the next round.</li>
+    </ol>
+    <form method="dialog"><button class="action primary">Got it</button></form>
+</dialog>
 
 @code {
+    private async Task Help() => await JS.InvokeVoidAsync("openPokerGuide");
     private async Task ToggleTheme() => await JS.InvokeVoidAsync("togglePokerTheme");
 }

@@ -1,131 +1,148 @@
-﻿@page "/"
+@page "/"
 @using Microsoft.AspNetCore.SignalR.Client
-@using Microsoft.Extensions.Options
-@using PlanningPoker.Client.Configuration
 @using PlanningPoker.Client.Utilities
 @using PlanningPoker.Hub.Client
-@using PlanningPoker.Hub.Client.Abstractions
-@using PlanningPoker.Hub.Client.Abstractions.ViewModels
-@inject NavigationManager NavigationManager
-@inject IJSRuntime JSRuntime
-@inject IOptions<NextEnvironmentConfiguration> NextEnvironmentConfiguration
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
-@if (string.IsNullOrWhiteSpace(CreatedServerAddress))
+@if (roomUrl == null)
 {
-    <div class="card">
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-12">
-                    <h2>Welcome to Pokerport</h2>
-                    <p>Create a room and share the link with your team. Everyone votes privately, then you reveal the estimates together.</p>
-                    <p>Use the default cards or enter your own values separated by commas.</p>
-                    <div class="form-group">
-                        <label>
-                            Card set
-                            <input @bind-value="_cardSet"
-                                   @bind-value:event="oninput"
-                                   size="200"
-                                   class="form-control" />
-                        </label>
-                        @if (_creationResult != null && !string.IsNullOrWhiteSpace(_creationResult.ValidationMessage))
-                        {
-                            <small class="text-danger">
-                                @_creationResult.ValidationMessage
-                            </small>
-                        }
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-12">
-                    <div class="form-group">
-                        <button @onclick="Create" disabled="@(_hubClient is null || HasCreated)" class="btn btn-primary">Create room</button>
-                    </div>
-                </div>
+    <section class="hero" aria-labelledby="headline">
+        <div>
+            <h1 id="headline">Planning poker<br />made <span>simple.<svg viewBox="0 0 290 24" preserveAspectRatio="none" aria-hidden="true"><path d="M3 19Q115 -5 284 12Q295 15 283 17Q150 9 8 24Q-1 24 3 19" /></svg></span></h1>
+            <p>Estimate stories with your team. Vote in private, reveal together, and talk through the differences.</p>
+        </div>
+        <img class="friends" src="deck.svg" alt="" width="560" height="376"/>
+    </section>
+    <form class="surface setup" @onsubmit="Create" @onsubmit:preventDefault>
+        <div class="deck-choice">
+            <label for="deck">Voting deck</label>
+            <div class="select-box">
+                <svg class="deck-glyph" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5.5 18 2 6l5-1.5"/><rect x="8" y="3" width="13" height="18" rx="2.5"/><path d="m14.5 9-2.2 3 2.2 3 2.2-3Z" fill="currentColor"/></svg>
+                <select id="deck" @bind="deck" @bind:after="ClearError" disabled="@busy">
+                    @foreach (var name in Decks.Keys)
+                    {
+                        <option>@name</option>
+                    }
+                    <option>Custom</option>
+                </select>
             </div>
         </div>
-    </div>
-    @if (NextEnvironmentConfiguration?.Value != null && !string.IsNullOrWhiteSpace(NextEnvironmentConfiguration.Value.RichText))
-    {
-        <div class="card">
-            <div class="card-body">
-                <div class="row">
-                    <div class="col">
-                        <p>@((MarkupString)NextEnvironmentConfiguration.Value.RichText)</p>
-                    </div>
-                </div>
+        <div class="preview">
+            <span class="field-name">Cards</span>
+            <div class="samples" aria-live="polite">
+                @foreach (var card in Values)
+                {
+                    <span class="sample @(card.Length > 2 ? "long-card" : "")">@card</span>
+                }
+                @if (!Values.Any())
+                {
+                    <span class="empty-deck">Enter your card values below.</span>
+                }
             </div>
         </div>
-    }
+        <button class="action primary create" disabled="@(!connected || busy || !Values.Any())">
+            @(busy ? "Creating…" : "Create room") <Arrow />
+        </button>
+        @if (deck == "Custom")
+        {
+            <div class="custom-values">
+                <label for="custom">Card values</label>
+                <input id="custom" @bind="custom" @bind:event="oninput" @bind:after="ClearError" disabled="@busy" aria-describedby="custom-hint" />
+                <small id="custom-hint">Separate values with commas. Use whole numbers or labels up to three characters long.</small>
+            </div>
+        }
+        @if (error != null)
+        {
+            <div class="problem" role="alert">@error @if (!connected) { <a href="/" data-enhance-nav="false" @onclick="Reload" @onclick:preventDefault>Try again</a> }</div>
+        }
+    </form>
 }
 else
 {
-    <div class="card">
-        <div class="card-body">
-            <div class="row">
-                <div class="col">
-                    <p>Your Pokerport room is ready.</p>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-12">
-                    <a href="@CreatedServerAddress" class="btn btn-primary">Join room</a>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-12">
-                    <p>Share this link with your team.</p>
-                    <div class="input-group mb-3">
-                        <input class="form-control" value="@CreatedServerAddress" disabled="disabled" />
-                        <div class="input-group-append">
-                            <button @onclick="CopyToClipboard" class="btn btn-outline-secondary" type="button" id="button-addon2">Copy</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <section class="surface lobby invite">
+        <img src="deck.svg" alt="" class="mini-deck" />
+        <h1>Your room is ready!</h1>
+        <p>Share the link with your team, then join the room.</p>
+        <label for="invite-url">Room link</label>
+        <div class="share">
+            <input id="invite-url" readonly value="@roomUrl" @ref="invite" />
+            <button type="button" class="action secondary" @onclick="Copy" aria-live="polite">@(copied ? "Copied!" : "Copy")</button>
         </div>
-    </div>
-
+        @if (error != null) { <p role="alert">@error</p> }
+        <a href="@roomUrl" class="action primary">Join room <Arrow /></a>
+    </section>
 }
 
 @code {
-    private IPlanningPokerHubClient _hubClient;
-
-    private string _cardSet;
-
-    private ServerCreationResult _creationResult;
+    private static readonly Dictionary<string, string> Decks = new()
+    {
+        ["Fibonacci"] = string.Join(", ", Cards.DefaultCardSet),
+        ["T-shirt sizes"] = "XS, S, M, L, XL, XXL",
+        ["Powers of two"] = "1, 2, 4, 8, 16, 32, 64",
+        ["Linear"] = "1, 2, 3, 4, 5"
+    };
+    private string deck = "Fibonacci";
+    private string custom = Decks["Fibonacci"];
+    private string CardSet => deck == "Custom" ? custom : Decks[deck];
+    private IEnumerable<string> Values => CardSet.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0).Distinct();
+    private HubConnection connection = default!;
+    private string? roomUrl, error;
+    private bool connected, busy, copied;
+    private ElementReference invite;
 
     protected override async Task OnInitializedAsync()
     {
-        _cardSet = string.Join(",", Cards.DefaultCardSet);
-        var connection = new HubConnectionBuilder()
-            .WithUrl(NavigationManager.ToAbsoluteUri("/hubs/poker"))
-            .WithAutomaticReconnect()
-            .Build();
-        await connection.StartAsync();
-        _hubClient = new PlanningPokerHubClient(connection);
-    }
-
-    async Task Create()
-    {
-        var creationResult = await _hubClient.CreateServer(_cardSet);
-        _creationResult = creationResult;
-        if (_creationResult.Created)
+        connection = new HubConnectionBuilder()
+            .WithUrl(Navigation.ToAbsoluteUri("/hubs/poker"))
+            .WithAutomaticReconnect().Build();
+        try
         {
-            var uri = NavigationManager.ToAbsoluteUri($"/server/{_creationResult.ServerId}");
-            CreatedServerAddress = uri.AbsoluteUri;
-            HasCreated = true;
+            await connection.StartAsync();
+            connected = true;
         }
-
-        StateHasChanged();
+        catch (Exception) { error = "Couldn’t connect to Pokerport."; }
     }
 
-    async Task CopyToClipboard()
+    private void ClearError() { if (connected) error = null; }
+    private void Reload() => Navigation.NavigateTo("/", forceLoad: true);
+
+    private async Task Create()
     {
-        await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", CreatedServerAddress);
+        if (busy || !connected || !Values.Any()) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var result = await new PlanningPokerHubClient(connection).CreateServer(CardSet);
+            if (result.Created)
+                roomUrl = Navigation.ToAbsoluteUri($"/server/{result.ServerId}").AbsoluteUri;
+            else
+                error = result.ValidationMessage;
+        }
+        catch (Exception)
+        {
+            connected = connection.State != HubConnectionState.Disconnected;
+            error = "Couldn’t create the room. Check your connection and try again.";
+        }
+        finally { busy = false; }
     }
 
-    public string? CreatedServerAddress { get; set; }
+    private async Task Copy()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", roomUrl);
+            copied = true;
+            error = null;
+        }
+        catch (JSException)
+        {
+            await invite.FocusAsync();
+            error = "Select the room link and copy it manually.";
+        }
+    }
 
-    public bool HasCreated = false;
+    public async ValueTask DisposeAsync() => await connection.DisposeAsync();
 }
