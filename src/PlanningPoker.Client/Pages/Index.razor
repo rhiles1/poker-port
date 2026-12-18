@@ -39,7 +39,7 @@
             <div class="row">
                 <div class="col-md-12">
                     <div class="form-group">
-                        <button @onclick="Create" disabled="@(HasCreated)" class="btn btn-primary">Create room</button>
+                        <button @onclick="Create" disabled="@(_hubClient is null || HasCreated)" class="btn btn-primary">Create room</button>
                     </div>
                 </div>
             </div>

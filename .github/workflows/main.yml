@@ -1,10 +1,14 @@
-name: Build and Test
+name: Pokerport
 
 on:
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -29,3 +33,28 @@ jobs:
         name: dotnet-results
         path: TestResults
       if: ${{ always() }}
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: pokerport-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: ${{ vars.POKERPORT_ROLE }}
+          role-session-name: pokerport-${{ github.run_id }}
+          aws-region: us-east-2
+      - name: Publish and verify Pokerport
+        env:
+          INSTANCE: ${{ vars.POKERPORT_INSTANCE }}
+        run: bash deploy/publish.sh
